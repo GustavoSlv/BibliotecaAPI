@@ -1,36 +1,77 @@
 ﻿using BibliotecaAPI.Context;
 using BibliotecaAPI.Dtos.AutorDto;
 using BibliotecaAPI.Models;
+using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.EntityFrameworkCore;
 
 namespace BibliotecaAPI.Services
 {
-    public class AutoresServices
+    public class AutoresService
     {
         private readonly AppDbContext _context;
 
-        public AutoresServices(AppDbContext context)
+        public AutoresService(AppDbContext context)
         {
             _context = context;
         }
 
+        public IQueryable<Autor> MontarConsulta(AutorQueryStringDto queryDto)
 
-        public async Task<RespostaGetAutoresDto> GetAutoresAsync( AutorQueryStringDto queryDto)
         {
-            var autores = _context.Autores.AsQueryable();
+            var query = _context.Autores.AsQueryable();
 
 
             //Filtro
             if (!string.IsNullOrEmpty(queryDto.nome))
             {
-                autores = autores.Where(a => a.Nome.Contains(queryDto.nome));
+                query = query.Where(a => a.Nome.Contains(queryDto.nome));
             }
 
 
+<<<<<<< HEAD:BibliotecaAPI/Services/AutoresServices.cs
             
 
             var listaAutorDto = await autores
                 .OrderBy(a => a.Id)
+=======
+            //Ordenação
+            if (queryDto.Direcao == "desc")
+            {
+                query = query.OrderByDescending(a => a.Nome);
+            }
+            else
+            {
+                query = query.OrderBy(a => a.Nome);
+            }
+
+            return query;
+        }
+
+
+        public async Task<List<AutorReadDto>> ObterAutoresParaExportacaoAsync(AutorQueryStringDto queryDto) 
+        { 
+            var query = MontarConsulta(queryDto);
+
+            var listAutoresDto = await query
+                .Select(a => new AutorReadDto
+                {
+                    Id = a.Id,
+                    Nome = a.Nome
+                })
+                .ToListAsync();
+
+            return listAutoresDto;
+        }
+
+        public async Task<RespostaGetAutoresDto> GetAutoresAsync(AutorQueryStringDto queryDto)
+        {
+            var query = _context.Autores.AsQueryable();
+
+
+           
+
+            var listaAutorDto = await query
+>>>>>>> f4dfe17 (Otimiza consultas e implementa exportação excel):BibliotecaAPI/Services/AutoresService.cs
                 .Skip((queryDto.PageNumber - 1) * queryDto.PageSize)
                 .Take(queryDto.PageSize)
                 .Select(a => new AutorReadDto
@@ -42,12 +83,12 @@ namespace BibliotecaAPI.Services
 
 
             //Configuração da resposta com informações de paginação
-            var totalAutores = await autores.CountAsync();
+            var totalAutores = await query.CountAsync();
             var paginaAtual = queryDto.PageNumber;
             var tamanhoPagina = queryDto.PageSize;
             var totalPaginas = (int)Math.Ceiling((double)totalAutores / queryDto.PageSize);
 
-            RespostaGetAutoresDto respota = new RespostaGetAutoresDto
+            var respota = new RespostaGetAutoresDto
             {
                 TotalAutores = totalAutores,
                 PaginaAtual = paginaAtual,
@@ -120,7 +161,7 @@ namespace BibliotecaAPI.Services
 
         {
             //Verifica se o autor existe antes de deletar
-            
+
             var autorExistente = await _context.Autores.FirstOrDefaultAsync(a => a.Id == idAutor);
 
             if (autorExistente is null)
@@ -131,7 +172,7 @@ namespace BibliotecaAPI.Services
 
             //Verifica se o autor existe e se possui livros associados antes de deletar
             var livrosDoAutor = await _context.Livros.AnyAsync(l => l.AutorId == idAutor);
-            
+
             if (livrosDoAutor)
             {
                 return (false, "Não é possível excluir o autor, pois existem livros associados a ele.");

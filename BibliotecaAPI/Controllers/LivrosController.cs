@@ -13,11 +13,13 @@ namespace BibliotecaAPI.Controllers
     [ApiController]
     public class LivrosController : ControllerBase
     {
-        private readonly LivrosServices _livroService;
+        private readonly LivrosService _livroService;
+        private readonly ExcelService _excelService;
 
-        public LivrosController(LivrosServices livroService)
+        public LivrosController(LivrosService livroService, ExcelService excelService)
         {
             _livroService = livroService;
+            _excelService = excelService;
         }
 
 
@@ -36,19 +38,35 @@ namespace BibliotecaAPI.Controllers
 
 
 
+        [HttpGet("Exportar")]
+        public async Task<IActionResult> ExportarExcel([FromQuery] LivroQueryStringDto filtros)
+        {
+            var livros = await _livroService.ObterLivrosParaExportacaoAsync(filtros);
+
+            var arquivo = _excelService.GerarExcelLivros(livros);
+
+            return File(
+                arquivo,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Livros.xlsx"
+            );
+        }
+
+
+
 
         [HttpGet("{id}", Name = "ObterLivroPorId")]
         public async Task<ActionResult<LivroReadDto>> GetLivroAsync(int id)
         {
 
             var livroPesquisado = await _livroService.GetLivroAsync(id);
-            
+
             if (livroPesquisado is null)
             {
                 return NotFound("Livro não encontrado.");
             }
 
-            
+
 
             return Ok(livroPesquisado);
         }
@@ -67,10 +85,7 @@ namespace BibliotecaAPI.Controllers
                 return BadRequest("Autor informado não existe");
             }
 
-
-
-
-            return CreatedAtRoute("ObterLivroPorId",  new { id = livro.Id }, livro);
+            return CreatedAtRoute("ObterLivroPorId", new { id = livro.Id }, livro);
         }
 
 
@@ -120,7 +135,7 @@ namespace BibliotecaAPI.Controllers
 
         [HttpDelete("autor/{idAutor}", Name = "DeletarLivrosPorAutor")]
         [Authorize(Roles = "Admin")]
-        
+
         public async Task<ActionResult> DeleteLivrosByAutorAsync(int idAutor)
         {
             var sucesso = await _livroService.DeletaLivrosByAutor(idAutor);

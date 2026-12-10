@@ -12,17 +12,31 @@ namespace BibliotecaAPI.Controllers
     public class AutoresController : ControllerBase
     {
 
-        private readonly AutoresServices _autoresServices;
+        private readonly AutoresService _autoresServices;
+        private readonly ExcelService excelService;
 
-        public AutoresController( AutoresServices autoresServices)
+        public AutoresController( AutoresService autoresServices, ExcelService excelService)
         {
             _autoresServices = autoresServices;
+            this.excelService = excelService;
         }
 
         [HttpGet]
         public async Task<ActionResult<RespostaGetAutoresDto>> GetAutoresAsync([FromQuery] AutorQueryStringDto queryDto)
         {
             return await _autoresServices.GetAutoresAsync(queryDto);
+        }
+
+        [HttpGet("exportar")]
+        public async Task<IActionResult>ExportarExcel([FromQuery] AutorQueryStringDto filtros)
+        {
+            var autores = await _autoresServices.ObterAutoresParaExportacaoAsync(filtros);
+            var arquivo = excelService.GerarExcelAutores(autores);
+            return File(
+                arquivo,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Autores.xlsx"
+            );
         }
 
 
@@ -57,6 +71,10 @@ namespace BibliotecaAPI.Controllers
                 new { id = autorDto.Id },
                 autorDto);
         }
+
+
+
+
 
 
         [HttpPut("{id}")]
