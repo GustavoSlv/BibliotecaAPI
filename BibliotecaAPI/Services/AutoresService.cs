@@ -1,35 +1,40 @@
 ﻿using BibliotecaAPI.Context;
 using BibliotecaAPI.Dtos.AutorDto;
+using BibliotecaAPI.Dtos.LivroDto;
 using BibliotecaAPI.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace BibliotecaAPI.Services
 {
-    public class AutoresServices
+    public class AutoresService
     {
         private readonly AppDbContext _context;
 
-        public AutoresServices(AppDbContext context)
+        public AutoresService(AppDbContext context)
         {
             _context = context;
         }
 
 
-        public async Task<RespostaGetAutoresDto> GetAutoresAsync( AutorQueryStringDto queryDto)
+        public IQueryable<Autor> MontarConsulta(AutorQueryStringDto queryDto)
         {
-            var autores = _context.Autores.AsQueryable();
+            var query = _context.Autores.AsQueryable();
 
-
+            
             //Filtro
             if (!string.IsNullOrEmpty(queryDto.nome))
             {
-                autores = autores.Where(a => a.Nome.Contains(queryDto.nome));
+                query = query.Where(a => a.Nome.Contains(queryDto.nome));
             }
 
+            return query;
+        }
 
-            
+        public async Task<RespostaGetAutoresDto> GetAutoresAsync( AutorQueryStringDto queryDto)
+        {
+            var query = MontarConsulta(queryDto);
 
-            var listaAutorDto = await autores
+            var listaAutorDto = await query
                 .OrderBy(a => a.Id)
                 .Skip((queryDto.PageNumber - 1) * queryDto.PageSize)
                 .Take(queryDto.PageSize)
@@ -42,7 +47,7 @@ namespace BibliotecaAPI.Services
 
 
             //Configuração da resposta com informações de paginação
-            var totalAutores = await autores.CountAsync();
+            var totalAutores = await query.CountAsync();
             var paginaAtual = queryDto.PageNumber;
             var tamanhoPagina = queryDto.PageSize;
             var totalPaginas = (int)Math.Ceiling((double)totalAutores / queryDto.PageSize);
@@ -60,6 +65,24 @@ namespace BibliotecaAPI.Services
 
         }
 
+
+        public async Task<List<AutorReadDto>> ObterAutoresParaExportacaoAsync(AutorQueryStringDto queryDto)
+        {
+            var query = MontarConsulta(queryDto);
+
+            var listaAutorDto = await query
+                .OrderBy(a => a.Id)
+                .Skip((queryDto.PageNumber - 1) * queryDto.PageSize)
+                .Take(queryDto.PageSize)
+                .Select(a => new AutorReadDto
+                {
+                    Id = a.Id,
+                    Nome = a.Nome
+                })
+                .ToListAsync();
+
+            return listaAutorDto;
+        }
 
 
 

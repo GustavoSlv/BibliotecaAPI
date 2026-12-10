@@ -13,11 +13,12 @@ namespace BibliotecaAPI.Controllers
     [ApiController]
     public class LivrosController : ControllerBase
     {
-        private readonly LivrosServices _livroService;
-
-        public LivrosController(LivrosServices livroService)
+        private readonly LivrosService _livroService;
+        private readonly ExcelService _excelService;
+        public LivrosController(LivrosService livrosService, ExcelService excelService)
         {
-            _livroService = livroService;
+            _livroService = livrosService;
+            _excelService = excelService;
         }
 
 
@@ -51,6 +52,22 @@ namespace BibliotecaAPI.Controllers
             
 
             return Ok(livroPesquisado);
+        }
+
+
+
+        [HttpGet("exportar")]
+        public async Task<IActionResult> ExportarExcel([FromQuery] LivroQueryStringDto queryDto)
+        {
+            var livros = await _livroService.ObterLivrosParaExportacaoAsync(queryDto);
+
+            var arquivo = _excelService.GerarExcelLivros(livros);
+
+            return File(
+                arquivo,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Livros.xlsx"
+            );
         }
 
 

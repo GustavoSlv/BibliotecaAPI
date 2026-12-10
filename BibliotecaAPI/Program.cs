@@ -88,9 +88,10 @@ builder.Services.AddAuthorization();
 //Fim da configuração de JWT
 
 // Adiciona os serviços de negócio, da pasta services para serem acessados via injeção de dependência nas controllers
-builder.Services.AddScoped<AutoresServices>();
-builder.Services.AddScoped<LivrosServices>();
+builder.Services.AddScoped<AutoresService>();
+builder.Services.AddScoped<LivrosService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<ExcelService>();
 
 
 

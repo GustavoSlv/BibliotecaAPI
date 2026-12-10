@@ -7,56 +7,102 @@ using Microsoft.EntityFrameworkCore;
 
 namespace BibliotecaAPI.Services
 {
-    public class LivrosServices
+    public class LivrosService
     {
         private readonly AppDbContext _context;
 
-        public LivrosServices(AppDbContext context)
+        public LivrosService(AppDbContext context)
         {
             _context = context;
         }
+
+
+
+        public IQueryable<Livro> MontarConsulta(LivroQueryStringDto queryDto)
+        {
+            var query = _context.Livros.AsQueryable();
+
+            // Filtros
+            if (!string.IsNullOrEmpty(queryDto.titulo))
+            {
+                query = query.Where(l => l.Titulo.Contains(queryDto.titulo));
+            }
+
+            if (queryDto.AnoInicial.HasValue)
+            {
+                query = query.Where(l => l.AnoPublicacao >= queryDto.AnoInicial.Value);
+            }
+
+            if (queryDto.AnoFinal.HasValue)
+            {
+                query = query.Where(l => l.AnoPublicacao <= queryDto.AnoFinal.Value);
+            }
+
+            if (queryDto.AutorId.HasValue)
+            {
+                query = query.Where(l => l.AutorId == queryDto.AutorId.Value);
+            }
+
+            if (!string.IsNullOrEmpty(queryDto.AutorNome))
+            {
+                query = query.Where(l => l.Autor.Nome.Contains(queryDto.AutorNome));
+            }
+
+            // Ordenação
+            if (queryDto.OrderBy == "titulo" && queryDto.Direcao == "asc")
+            {
+                query = query.OrderBy(l => l.Titulo);
+            }
+
+            else if (queryDto.OrderBy == "titulo" && queryDto.Direcao == "desc")
+            {
+                query = query.OrderByDescending(l => l.Titulo);
+            }
+
+            else if (queryDto.OrderBy == "ano" && queryDto.Direcao == "asc")
+            {
+                query = query.OrderBy(l => l.AnoPublicacao);
+            }
+
+            else if (queryDto.OrderBy == "ano" && queryDto.Direcao == "desc")
+            {
+                query = query.OrderByDescending(l => l.AnoPublicacao);
+            }
+
+            else if (queryDto.OrderBy == "autor" && queryDto.Direcao == "asc")
+            {
+                query = query.OrderBy(l => l.Autor.Nome);
+            }
+
+            else if (queryDto.OrderBy == "autor" && queryDto.Direcao == "desc")
+            {
+                query = query.OrderByDescending(l => l.Autor.Nome);
+            }
+
+            else
+            {
+                query = query.OrderBy(l => l.Id);
+            }
+
+            return query;
+        }
+
+
+
+
+
+
+
+
 
         public async Task<RespostaGetLivrosDto> GetLivrosAsync(LivroQueryStringDto queryStringDto)
         {
             //Configuração da consulta
 
-            var livros = _context.Livros.AsQueryable();
-
-
-
-
-
-
-            // Filtros
-
-            if (!string.IsNullOrEmpty(queryStringDto.titulo))
-            {
-                livros = livros.Where(x => x.Titulo.Contains(queryStringDto.titulo));
-            }
-
-            if (queryStringDto.AnoInicial.HasValue)
-            {
-                livros = livros.Where(x => x.AnoPublicacao >= queryStringDto.AnoInicial.Value);
-            }
-
-            if (queryStringDto.AnoFinal.HasValue)
-            {
-                livros = livros.Where(x => x.AnoPublicacao <= queryStringDto.AnoFinal.Value);
-            }
-
-            if (queryStringDto.AutorId.HasValue)
-            {
-                livros = livros.Where(x => x.AutorId == queryStringDto.AutorId.Value);
-            }
-
-            if (!string.IsNullOrEmpty(queryStringDto.AutorNome))
-            {
-                livros = livros.Where(x => x.Autor.Nome.Contains(queryStringDto.AutorNome));
-            }
-
+            var query = MontarConsulta(queryStringDto);
 
             //Configuração da resposta com informações de paginação
-            var totalLivros = await livros.CountAsync();
+            var totalLivros = await query.CountAsync();
             var paginaAtual = queryStringDto.PageNumber;
             var tamanhoPagina = queryStringDto.PageSize;
             var totalPaginas = (int)Math.Ceiling((double)totalLivros / queryStringDto.PageSize);
@@ -64,43 +110,8 @@ namespace BibliotecaAPI.Services
 
 
 
-            //Ordenação
-            if (queryStringDto.OrderBy == "titulo" && queryStringDto.Direcao == "asc")
-            {
-                livros = livros.OrderBy(x => x.Titulo);
-            }
-
-            else if (queryStringDto.OrderBy == "titulo" && queryStringDto.Direcao == "desc")
-            {
-                livros = livros.OrderByDescending(x => x.Titulo);
-            }
-
-            else if (queryStringDto.OrderBy == "ano" && queryStringDto.Direcao == "asc")
-            {
-                livros = livros.OrderBy(x => x.AnoPublicacao);
-            }
-            else if (queryStringDto.OrderBy == "ano" && queryStringDto.Direcao == "desc")
-            {
-                livros = livros.OrderByDescending(x => x.AnoPublicacao);
-            }
-            else if (queryStringDto.OrderBy == "autor" && queryStringDto.Direcao == "asc")
-            {
-                livros = livros.OrderBy(x => x.Autor.Nome);
-            }
-            else if (queryStringDto.OrderBy == "autor" && queryStringDto.Direcao == "desc")
-            {
-                livros = livros.OrderByDescending(x => x.Autor.Nome);
-            }
-            else
-            {
-                livros = livros.OrderBy(x => x.Id); // Ordenação padrão por Id
-            }
-
-
-
-
             //Consulta os dados de acordo com a paginação, ordenação e filtros aplicados
-            var livrosDto = await livros
+            var livrosDto = await query
                 .Skip((queryStringDto.PageNumber - 1) * queryStringDto.PageSize)
                 .Take(queryStringDto.PageSize)
                 .Select(x => new LivroReadDto
@@ -113,11 +124,6 @@ namespace BibliotecaAPI.Services
                     Autor = new AutorReadDto { Id = x.Autor.Id, Nome = x.Autor.Nome }
                 })
                 .ToListAsync();
-
-
-
-
-
 
 
             RespostaGetLivrosDto respostaDto = new RespostaGetLivrosDto
@@ -133,6 +139,28 @@ namespace BibliotecaAPI.Services
             return respostaDto;
         }
 
+
+        public async Task<List<LivroReadDto>> ObterLivrosParaExportacaoAsync(LivroQueryStringDto queryDto)
+        {
+            var query = MontarConsulta(queryDto);
+
+            return await query
+                .OrderBy(l => l.Id)
+                .Select(l => new LivroReadDto
+                {
+                    Id = l.Id,
+                    Titulo = l.Titulo,
+                    ISBN = l.ISBN,
+                    AnoPublicacao = l.AnoPublicacao,
+                    AutorId = l.AutorId,
+                    Autor = new AutorReadDto
+                    {
+                        Id = l.Autor.Id,
+                        Nome = l.Autor.Nome
+                    }
+                })
+                .ToListAsync();
+        }
 
         public async Task<LivroReadDto> GetLivroAsync(int id) {
             
