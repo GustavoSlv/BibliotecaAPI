@@ -6,9 +6,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using System.Security.Cryptography;
 
 var builder = WebApplication.CreateBuilder(args);
+
+
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -61,7 +62,6 @@ builder.Services.AddIdentityCore<ApplicationUser>()
 var secretKey = builder.Configuration["Jwt:SecretKey"]
     ?? throw new InvalidOperationException("Chave JWT não configurada.");
 
-
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -88,28 +88,9 @@ builder.Services.AddAuthorization();
 //Fim da configuração de JWT
 
 // Adiciona os serviços de negócio, da pasta services para serem acessados via injeção de dependência nas controllers
-builder.Services.AddScoped<AutoresService>();
-builder.Services.AddScoped<LivrosService>();
+builder.Services.AddScoped<AutoresServices>();
+builder.Services.AddScoped<LivrosServices>();
 builder.Services.AddScoped<AuthService>();
-builder.Services.AddScoped<ExcelService>();
-
-
-
-// Configura o CORS para permitir requisições do front-end hospedado em http://
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("BibliotecaWeb", policy =>
-    {
-        policy.WithOrigins(
-                "http://127.0.0.1:5500",
-                "http://localhost:5500"
-              )
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
-});
-
-
 
 
 
@@ -144,10 +125,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-<<<<<<< HEAD
-=======
-
->>>>>>> f4dfe17 (Otimiza consultas e implementa exportação excel)
 app.UseCors("BibliotecaWeb");
 app.UseAuthentication();
 app.UseAuthorization();
